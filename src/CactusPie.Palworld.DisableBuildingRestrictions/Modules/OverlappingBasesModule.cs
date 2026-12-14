@@ -4,33 +4,17 @@ using CactusPie.Palworld.DisableBuildingRestrictions.Modules.Base;
 
 namespace CactusPie.Palworld.DisableBuildingRestrictions.Modules;
 
-public sealed class OverlappingBasesModule : SingleAddressModuleBase
+public sealed class OverlappingBasesModule : PatchModuleBase
 {
-    private const string DefaultOverlappingBasesAobs = "74 0A E9 ?? ?? ?? ?? 4D 85";
-
-    private const string EnabledOverlappingBasesAobs = "90 90 E9 ?? ?? ?? ?? 4D 85";
+    // comisd distance,radius; ja -> skip FailedTooNearOtherBaseCampArea (0x08).
+    // ja -> jmp never reports another base camp as too close.
+    private static readonly BytePatch TooNearOtherBaseCamp = BytePatch.At("77 ?? B2 08 41 0F B6 CE E8", 0, 0x77, 0xEB);
 
     public override Key Hotkey => Key.F7;
 
     public override string Name => "Overlapping Bases";
 
-    public OverlappingBasesModule(Window mainWindow) : base(mainWindow, DefaultOverlappingBasesAobs, EnabledOverlappingBasesAobs)
+    public OverlappingBasesModule(Window mainWindow) : base(mainWindow, TooNearOtherBaseCamp)
     {
-    }
-
-    protected override void Toggle()
-    {
-        IsEnabled = !IsEnabled;
-
-        if (IsEnabled)
-        {
-            GameMemory.WriteBytes(Address, new byte[]{ 0x90, 0x90 });
-        }
-        else
-        {
-            GameMemory.WriteBytes(Address, new byte[]{ 0x74, 0x0A });
-        }
-
-        OnStateChanged();
     }
 }

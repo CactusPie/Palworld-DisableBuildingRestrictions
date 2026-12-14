@@ -27,6 +27,7 @@ namespace CactusPie.Palworld.DisableBuildingRestrictions
                 new(new OverlappingBasesModule(this)),
                 new(new OverlappingBuildingsModule(this)),
                 new(new WaterBuildingModule(this)),
+                new(new SurfaceAngleModule(this)),
                 new(new BuildingInMidAirModule(this)),
                 new(new BuildingCloseToPalboxModule(this)),
             };

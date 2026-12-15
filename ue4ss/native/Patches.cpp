@@ -64,11 +64,12 @@ namespace
         modules[SurfaceAngle] = Module{
             "Any Surface Angle",
             {
-                // Placement preview: comisd surfaceUp,cos(maxAngle); jae -> valid, else FailedNotInstallBySurface (0x2C).
+                // comisd surfaceUp,cos(maxAngle); jae -> valid, else FailedNotInstallBySurface (0x2D).
                 // jae -> jmp accepts surfaces of any angle, e.g. the steep ground under the water on a shoreline.
-                At("66 0F 2F F1 73 ?? 0F B6 4E 40 B2 2C", 4, 0x73, 0xEB),
-                // Install validation: the same surface angle check. jae -> jmp.
-                At("66 0F 2F F1 73 ?? B2 2C", 4, 0x73, 0xEB),
+                // The check exists in the placement preview and in the shared surface check, both are patched.
+                At("66 0F 2F F1 73 ?? 0F B6 4E 40 B2 2D", 4, 0x73, 0xEB),
+                // comiss surfaceUp,cos(maxSlope); jae -> valid, else FailedTooSteepSlopeAngle (0x2E). jae -> jmp.
+                At("0F 2F F0 73 ?? B2 2E 0F B6 4F 40 E8", 3, 0x73, 0xEB),
             }};
 
         modules[NoSnapping] = Module{
@@ -83,22 +84,23 @@ namespace
         modules[OverlappingBases] = Module{
             "Overlapping Bases",
             {
-                // comisd distance,radius; ja -> skip FailedTooNearOtherBaseCampArea (0x08).
+                // comisd distance,radius; ja -> skip FailedTooNearOtherBaseCampArea (0x0A).
                 // ja -> jmp never reports another base camp as too close.
-                At("77 ?? B2 08 41 0F B6 CE E8", 0, 0x77, 0xEB),
+                At("77 ?? B2 0A 41 0F B6 CE E8", 0, 0x77, 0xEB),
             }};
 
         modules[OverlappingBuildings] = Module{
             "Overlapping Buildings",
             {
-                // Placement preview: cmp overlaps.Num(),0; je -> skip FailOverlap (0x1C). je -> jmp.
-                At("74 ?? B2 1C 0F B6 4F 40 E8", 0, 0x74, 0xEB),
-                // Placement preview: test sweep bBlockingHit; je -> skip FailedIntersectOtherObject (0x1D). je -> jmp.
-                At("74 ?? 48 8B 9B A8 02 00 00 B2 1D", 0, 0x74, 0xEB),
-                // Install validation: test overlapping,al; jne -> FailOverlap. jne -> jo, never taken after a test.
-                At("84 C0 0F 85 ?? ?? ?? ?? 0F B6 0F 85 C9", 3, 0x85, 0x80),
-                // Install validation: test al,al; je -> continue, else FailOverlap (0x1C). je -> jno, always taken after a test.
-                At("84 C0 0F 84 ?? ?? ?? ?? B0 1C", 3, 0x84, 0x81),
+                // Placement preview: cmp overlaps.Num(),0; je -> skip FailOverlap (0x1E). je -> jmp.
+                At("74 ?? B2 1E 0F B6 4F 40 E8", 0, 0x74, 0xEB),
+                // Placement preview: test sweep bBlockingHit; je -> skip FailedIntersectOtherObject (0x1F). je -> jmp.
+                At("74 ?? 48 8B 9B A8 02 00 00 B2 1F", 0, 0x74, 0xEB),
+                // Install validation: test overlapping,al; je -> skip, else result = FailOverlap (0x1E). je -> jmp.
+                At("84 C0 74 ?? 40 B6 1E EB", 2, 0x74, 0xEB),
+                // Install validation: test overlapping,al; mov ecx,FailOverlap (0x1E); cmovne result,ecx.
+                // cmovne -> cmovo, which never moves after a test.
+                At("84 C0 40 0F B6 F6 B9 1E 00 00 00 0F 45 F1", 12, 0x45, 0x40),
             }};
 
         modules[WaterBuilding] = Module{
@@ -111,7 +113,8 @@ namespace
                 // Install validation: test r14b,r14b (on background); jne -> valid. jne -> jno, always taken after a test.
                 At("45 84 F6 0F 85 ?? ?? ?? ?? 48 8D 4D ?? E8 ?? ?? ?? ?? 48 8B D8", 4, 0x85, 0x81),
                 // Install validation: test al,al; je -> skip, else compare the location with the water surface height.
-                // je -> jmp skips the water check. It exists in two install strategies, both are patched.
+                // je -> jmp skips the water check. The other install strategy does the same check right after
+                // the "on background" check above, which already skips it.
                 At("84 C0 74 ?? 48 8B CF E8 ?? ?? ?? ?? 48 85 C0 74 ?? F3 0F 10 88 54 08 00 00", 2, 0x74, 0xEB),
             }};
 
@@ -121,15 +124,15 @@ namespace
                 // Placement preview: test bBlockingHit,1; je -> FailedNotInstallOnBackground.
                 // je -> jo, which is never taken after a test. The check exists in two install strategies, both are patched.
                 At("0F 84 ?? ?? ?? ?? 48 8D 8D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8B F8 48 85 C0 0F 84", 1, 0x84, 0x80),
-                // Install validation: switch on the floating state; every floating case -> FailedServerValidationFloating (0x3A).
+                // Install validation: switch on the floating state; every floating case -> FailedServerValidationFloating (0x3B).
                 // The two "je floating" become jo (never taken) and the "je valid" becomes jno (always taken).
                 BytePatch{
                     "84 C0 74 ?? 83 E9 01 74 ?? 83 E9 01 74 ?? 83 F9 01 0F 84",
                     {ByteEdit{7, 0x74, 0x70}, ByteEdit{12, 0x74, 0x70}, ByteEdit{18, 0x84, 0x81}}},
-                // Placement preview: test supported,al; jne -> skip FailLackSupportedLevel (0x19). jne -> jmp.
-                At("84 C0 75 ?? 48 8B 9E A8 02 00 00 B2 19", 2, 0x75, 0xEB),
-                // Placement preview (walls etc.): test connected,al; jne -> skip FailNotConnectToOther (0x1A). jne -> jmp.
-                At("84 C0 75 ?? B2 1A 48 8B CB", 2, 0x75, 0xEB),
+                // Placement preview: test supported,al; jne -> skip FailLackSupportedLevel (0x1B). jne -> jmp.
+                At("84 C0 75 ?? 48 8B 9E A8 02 00 00 B2 1B", 2, 0x75, 0xEB),
+                // Placement preview (walls etc.): test connected,al; jne -> skip FailNotConnectToOther (0x1C). jne -> jmp.
+                At("84 C0 75 ?? B2 1C 48 8B CB", 2, 0x75, 0xEB),
                 // Connectivity update: SupportedLevel = Calc(); test eax,eax; jg -> keep, else ConnectivityCollapse dispose.
                 // jg -> jmp, so unsupported buildings no longer fall down after being placed.
                 At("89 43 28 85 C0 7F ?? 48 63 DE", 5, 0x7F, 0xEB),

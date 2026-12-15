@@ -15,7 +15,7 @@ public sealed class BuildingInMidAirModule : PatchModuleBase
         0x84,
         0x80);
 
-    // Install validation: switch on the floating state; every floating case -> FailedServerValidationFloating (0x3A).
+    // Install validation: switch on the floating state; every floating case -> FailedServerValidationFloating (0x3B).
     // The two "je floating" become jo (never taken) and the "je valid" becomes jno (always taken).
     private static readonly BytePatch NoFloatingValidation = new(
         "84 C0 74 ?? 83 E9 01 74 ?? 83 E9 01 74 ?? 83 F9 01 0F 84",
@@ -23,11 +23,11 @@ public sealed class BuildingInMidAirModule : PatchModuleBase
         new ByteEdit(12, 0x74, 0x70),
         new ByteEdit(18, 0x84, 0x81));
 
-    // Placement preview: test supported,al; jne -> skip FailLackSupportedLevel (0x19). jne -> jmp.
-    private static readonly BytePatch NoSupportRequired = BytePatch.At("84 C0 75 ?? 48 8B 9E A8 02 00 00 B2 19", 2, 0x75, 0xEB);
+    // Placement preview: test supported,al; jne -> skip FailLackSupportedLevel (0x1B). jne -> jmp.
+    private static readonly BytePatch NoSupportRequired = BytePatch.At("84 C0 75 ?? 48 8B 9E A8 02 00 00 B2 1B", 2, 0x75, 0xEB);
 
-    // Placement preview (walls etc.): test connected,al; jne -> skip FailNotConnectToOther (0x1A). jne -> jmp.
-    private static readonly BytePatch NoConnectionRequired = BytePatch.At("84 C0 75 ?? B2 1A 48 8B CB", 2, 0x75, 0xEB);
+    // Placement preview (walls etc.): test connected,al; jne -> skip FailNotConnectToOther (0x1C). jne -> jmp.
+    private static readonly BytePatch NoConnectionRequired = BytePatch.At("84 C0 75 ?? B2 1C 48 8B CB", 2, 0x75, 0xEB);
 
     // Connectivity update: SupportedLevel = Calc(); test eax,eax; jg -> keep, else ConnectivityCollapse dispose.
     // jg -> jmp, so unsupported buildings no longer fall down after being placed.

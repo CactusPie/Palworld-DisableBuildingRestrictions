@@ -23,7 +23,8 @@ public sealed class WaterBuildingModule : PatchModuleBase
         0x81);
 
     // Install validation: test al,al; je -> skip, else compare the location with the water surface height.
-    // je -> jmp skips the water check. It exists in two install strategies, both are patched.
+    // je -> jmp skips the water check. The other install strategy does the same check right after
+    // AnySurfaceValidation, which already skips it.
     private static readonly BytePatch NoWaterValidation = BytePatch.At(
         "84 C0 74 ?? 48 8B CF E8 ?? ?? ?? ?? 48 85 C0 74 ?? F3 0F 10 88 54 08 00 00",
         2,

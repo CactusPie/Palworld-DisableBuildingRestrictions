@@ -6,22 +6,22 @@
       <Description>"Disable world collision"</Description>
       <VariableType>Auto Assembler Script</VariableType>
       <AssemblerScript>{ Game   : Palworld-Win64-Shipping.exe
-  Version: Steam build 25246127
-  Date   : 2026-12-14
+  Version: Steam build 27199634
+  Date   : 2026-12-15
   Author : CactusPie
 
-  OVERLAP    - placement preview, skips FailOverlap (0x1C)
-  INTERSECT  - placement preview, skips FailedIntersectOtherObject (0x1D)
-  VALOVERLAP - install validation, the overlap query is ignored
-  VALRESULT  - install validation, never reports FailOverlap (0x1C)
+  OVERLAP    - placement preview, skips FailOverlap (0x1E)
+  INTERSECT  - placement preview, skips FailedIntersectOtherObject (0x1F)
+  VALOVERLAP - install validation, first overlap query never sets FailOverlap (0x1E)
+  VALRESULT  - install validation, second overlap query never sets FailOverlap (0x1E)
 }
 
 [ENABLE]
 
-aobscanmodule(OVERLAP,Palworld-Win64-Shipping.exe,74 ?? B2 1C 0F B6 4F 40 E8) // should be unique
-aobscanmodule(INTERSECT,Palworld-Win64-Shipping.exe,74 ?? 48 8B 9B A8 02 00 00 B2 1D) // should be unique
-aobscanmodule(VALOVERLAP,Palworld-Win64-Shipping.exe,84 C0 0F 85 ?? ?? ?? ?? 0F B6 0F 85 C9) // should be unique
-aobscanmodule(VALRESULT,Palworld-Win64-Shipping.exe,84 C0 0F 84 ?? ?? ?? ?? B0 1C) // should be unique
+aobscanmodule(OVERLAP,Palworld-Win64-Shipping.exe,74 ?? B2 1E 0F B6 4F 40 E8) // should be unique
+aobscanmodule(INTERSECT,Palworld-Win64-Shipping.exe,74 ?? 48 8B 9B A8 02 00 00 B2 1F) // should be unique
+aobscanmodule(VALOVERLAP,Palworld-Win64-Shipping.exe,84 C0 74 ?? 40 B6 1E EB) // should be unique
+aobscanmodule(VALRESULT,Palworld-Win64-Shipping.exe,84 C0 40 0F B6 F6 B9 1E 00 00 00 0F 45 F1) // should be unique
 registersymbol(OVERLAP)
 registersymbol(INTERSECT)
 registersymbol(VALOVERLAP)
@@ -35,13 +35,13 @@ INTERSECT:
   // je -> jmp
   db EB
 
-VALOVERLAP+3:
-  // jne -> jo (never taken after a test)
-  db 80
+VALOVERLAP+2:
+  // je -> jmp
+  db EB
 
-VALRESULT+3:
-  // je -> jno (always taken after a test)
-  db 81
+VALRESULT+C:
+  // cmovne -> cmovo (never moves after a test)
+  db 40
 
 [DISABLE]
 
@@ -51,11 +51,11 @@ OVERLAP:
 INTERSECT:
   db 74
 
-VALOVERLAP+3:
-  db 85
+VALOVERLAP+2:
+  db 74
 
-VALRESULT+3:
-  db 84
+VALRESULT+C:
+  db 45
 
 unregistersymbol(OVERLAP)
 unregistersymbol(INTERSECT)
@@ -63,59 +63,56 @@ unregistersymbol(VALOVERLAP)
 unregistersymbol(VALRESULT)
 
 {
-// ORIGINAL CODE - OVERLAP INJECTION POINT: Palworld-Win64-Shipping.exe+2DF73B3
+// ORIGINAL CODE - OVERLAP INJECTION POINT: Palworld-Win64-Shipping.exe+2E8EEC3
 
-Palworld-Win64-Shipping.exe+2DF7399: 4C 8B CB                    - mov r9,rbx
-Palworld-Win64-Shipping.exe+2DF739C: 4C 8D 44 24 60              - lea r8,[rsp+60]
-Palworld-Win64-Shipping.exe+2DF73A1: 48 8D 54 24 40              - lea rdx,[rsp+40]
-Palworld-Win64-Shipping.exe+2DF73A6: 48 8B C8                    - mov rcx,rax
-Palworld-Win64-Shipping.exe+2DF73A9: E8 B2D22C02                 - call Palworld-Win64-Shipping.exe+50C4660
-Palworld-Win64-Shipping.exe+2DF73AE: 83 7C 24 48 00              - cmp dword ptr [rsp+48],00
+Palworld-Win64-Shipping.exe+2E8EEB6: 48 8B C8                    - mov rcx,rax
+Palworld-Win64-Shipping.exe+2E8EEB9: E8 921E3202                 - call Palworld-Win64-Shipping.exe+51B0D50
+Palworld-Win64-Shipping.exe+2E8EEBE: 83 7C 24 48 00              - cmp dword ptr [rsp+48],00
 // ---------- INJECTING HERE ----------
-Palworld-Win64-Shipping.exe+2DF73B3: 74 0E                       - je Palworld-Win64-Shipping.exe+2DF73C3
+Palworld-Win64-Shipping.exe+2E8EEC3: 74 0E                       - je Palworld-Win64-Shipping.exe+2E8EED3
 // ---------- DONE INJECTING  ----------
-Palworld-Win64-Shipping.exe+2DF73B5: B2 1C                       - mov dl,1C
-Palworld-Win64-Shipping.exe+2DF73B7: 0FB6 4F 40                  - movzx ecx,byte ptr [rdi+40]
-Palworld-Win64-Shipping.exe+2DF73BB: E8 60812200                 - call Palworld-Win64-Shipping.exe+301F520
-Palworld-Win64-Shipping.exe+2DF73C0: 88 47 40                    - mov [rdi+40],al
-Palworld-Win64-Shipping.exe+2DF73C3: 48 8B 4C 24 40              - mov rcx,[rsp+40]
+Palworld-Win64-Shipping.exe+2E8EEC5: B2 1E                       - mov dl,1E
+Palworld-Win64-Shipping.exe+2E8EEC7: 0FB6 4F 40                  - movzx ecx,byte ptr [rdi+40]
+Palworld-Win64-Shipping.exe+2E8EECB: E8 40422400                 - call Palworld-Win64-Shipping.exe+30D3110
+Palworld-Win64-Shipping.exe+2E8EED0: 88 47 40                    - mov [rdi+40],al
+Palworld-Win64-Shipping.exe+2E8EED3: 48 8B 4C 24 40              - mov rcx,[rsp+40]
 }
 
 {
-// ORIGINAL CODE - INTERSECT INJECTION POINT: Palworld-Win64-Shipping.exe+2E01274
+// ORIGINAL CODE - INTERSECT INJECTION POINT: Palworld-Win64-Shipping.exe+2E9551B
 
-Palworld-Win64-Shipping.exe+2E0125E: 48 8B 4D A0                 - mov rcx,[rbp-60]
-Palworld-Win64-Shipping.exe+2E01262: 48 85 C9                    - test rcx,rcx
-Palworld-Win64-Shipping.exe+2E01265: 74 06                       - je Palworld-Win64-Shipping.exe+2E0126D
-Palworld-Win64-Shipping.exe+2E01267: E8 E4845F00                 - call Palworld-Win64-Shipping.exe+33F9750
-Palworld-Win64-Shipping.exe+2E0126C: 90                          - nop
-Palworld-Win64-Shipping.exe+2E0126D: F6 85 9D040000 01           - test byte ptr [rbp+0000049D],01
+Palworld-Win64-Shipping.exe+2E95514: F6 85 BD020000 01           - test byte ptr [rbp+000002BD],01
 // ---------- INJECTING HERE ----------
-Palworld-Win64-Shipping.exe+2E01274: 74 15                       - je Palworld-Win64-Shipping.exe+2E0128B
+Palworld-Win64-Shipping.exe+2E9551B: 74 15                       - je Palworld-Win64-Shipping.exe+2E95532
 // ---------- DONE INJECTING  ----------
-Palworld-Win64-Shipping.exe+2E01276: 48 8B 9B A8020000           - mov rbx,[rbx+000002A8]
-Palworld-Win64-Shipping.exe+2E0127D: B2 1D                       - mov dl,1D
-Palworld-Win64-Shipping.exe+2E0127F: 0FB6 4B 40                  - movzx ecx,byte ptr [rbx+40]
-Palworld-Win64-Shipping.exe+2E01283: E8 98E22100                 - call Palworld-Win64-Shipping.exe+301F520
-Palworld-Win64-Shipping.exe+2E01288: 88 43 40                    - mov [rbx+40],al
+Palworld-Win64-Shipping.exe+2E9551D: 48 8B 9B A8020000           - mov rbx,[rbx+000002A8]
+Palworld-Win64-Shipping.exe+2E95524: B2 1F                       - mov dl,1F
+Palworld-Win64-Shipping.exe+2E95526: 0FB6 4B 40                  - movzx ecx,byte ptr [rbx+40]
+Palworld-Win64-Shipping.exe+2E9552A: E8 E1DB2300                 - call Palworld-Win64-Shipping.exe+30D3110
+Palworld-Win64-Shipping.exe+2E9552F: 88 43 40                    - mov [rbx+40],al
 }
 
 {
-// ORIGINAL CODE - VALOVERLAP / VALRESULT INJECTION POINTS: Palworld-Win64-Shipping.exe+30614F0 / +3061581
+// ORIGINAL CODE - VALOVERLAP / VALRESULT INJECTION POINTS: Palworld-Win64-Shipping.exe+3114FC8 / +311503A
+// sil starts as Success (0x3F), the function returns sil (or a lower result of a later check)
 
-Palworld-Win64-Shipping.exe+30614E9: 48 8B 5C 24 60              - mov rbx,[rsp+60]
-Palworld-Win64-Shipping.exe+30614EE: 84 C0                       - test al,al
+Palworld-Win64-Shipping.exe+3114FBC: E8 BF960000                 - call Palworld-Win64-Shipping.exe+311E680
+Palworld-Win64-Shipping.exe+3114FC1: 48 8B 5C 24 60              - mov rbx,[rsp+60]
+Palworld-Win64-Shipping.exe+3114FC6: 84 C0                       - test al,al
 // ---------- INJECTING HERE ----------
-Palworld-Win64-Shipping.exe+30614F0: 0F85 91000000               - jne Palworld-Win64-Shipping.exe+3061587
+Palworld-Win64-Shipping.exe+3114FC8: 74 73                       - je Palworld-Win64-Shipping.exe+311503D
 // ---------- DONE INJECTING  ----------
-Palworld-Win64-Shipping.exe+30614F6: 0FB6 0F                     - movzx ecx,byte ptr [rdi]
-Palworld-Win64-Shipping.exe+30614F9: 85 C9                       - test ecx,ecx
+Palworld-Win64-Shipping.exe+3114FCA: 40 B6 1E                    - mov sil,1E
+Palworld-Win64-Shipping.exe+3114FCD: EB 6E                       - jmp Palworld-Win64-Shipping.exe+311503D
 ...
-Palworld-Win64-Shipping.exe+306157F: 84 C0                       - test al,al
+Palworld-Win64-Shipping.exe+311502A: E8 51960000                 - call Palworld-Win64-Shipping.exe+311E680
+Palworld-Win64-Shipping.exe+311502F: 84 C0                       - test al,al
+Palworld-Win64-Shipping.exe+3115031: 40 0FB6 F6                  - movzx esi,sil
+Palworld-Win64-Shipping.exe+3115035: B9 1E000000                 - mov ecx,0000001E
 // ---------- INJECTING HERE ----------
-Palworld-Win64-Shipping.exe+3061581: 0F84 6FFFFFFF               - je Palworld-Win64-Shipping.exe+30614F6
+Palworld-Win64-Shipping.exe+311503A: 0F45 F1                     - cmovne esi,ecx
 // ---------- DONE INJECTING  ----------
-Palworld-Win64-Shipping.exe+3061587: B0 1C                       - mov al,1C
+Palworld-Win64-Shipping.exe+311503D: 0FB6 0F                     - movzx ecx,byte ptr [rdi]
 }
 </AssemblerScript>
       <Hotkeys>
@@ -134,8 +131,8 @@ Palworld-Win64-Shipping.exe+3061587: B0 1C                       - mov al,1C
       <Description>"Allow building on water"</Description>
       <VariableType>Auto Assembler Script</VariableType>
       <AssemblerScript>{ Game   : Palworld-Win64-Shipping.exe
-  Version: Steam build 25246127
-  Date   : 2026-12-14
+  Version: Steam build 27199634
+  Date   : 2026-12-15
   Author : CactusPie
 
   1. Placement preview: after the trace hits something the game checks whether
@@ -145,7 +142,8 @@ Palworld-Win64-Shipping.exe+3061587: B0 1C                       - mov al,1C
   2. Install validation: the same "on background" check (jne -> jno).
   3. Install validation: the location is compared with the water surface
      height. The je that skips the comparison becomes jmp.
-     Exists in two install strategies.
+     The other install strategy does the same comparison right after
+     check 2, which already skips it.
 
   Every match of every pattern is patched. Nothing is written unless all
   patterns are found.
@@ -200,38 +198,38 @@ WaterBuildingWrites = nil
 {$asm}
 
 {
-// ORIGINAL CODE - 1: Palworld-Win64-Shipping.exe+2DF7839 (second match: +2E290CF)
+// ORIGINAL CODE - 1: Palworld-Win64-Shipping.exe+2E8F349 (second match: +2E900F6)
 
-Palworld-Win64-Shipping.exe+2DF7836: 40 84 FF                    - test dil,dil
+Palworld-Win64-Shipping.exe+2E8F346: 40 84 FF                    - test dil,dil
 // ---------- INJECTING HERE ----------
-Palworld-Win64-Shipping.exe+2DF7839: 0F85 B8000000               - jne Palworld-Win64-Shipping.exe+2DF78F7
+Palworld-Win64-Shipping.exe+2E8F349: 0F85 B8000000               - jne Palworld-Win64-Shipping.exe+2E8F407
 // ---------- DONE INJECTING  ----------
-Palworld-Win64-Shipping.exe+2DF783F: 48 8D 8D C8000000           - lea rcx,[rbp+000000C8]
-Palworld-Win64-Shipping.exe+2DF7846: E8 25F14602                 - call Palworld-Win64-Shipping.exe+5266970
-Palworld-Win64-Shipping.exe+2DF784B: 48 8B F8                    - mov rdi,rax
-Palworld-Win64-Shipping.exe+2DF784E: 48 85 C0                    - test rax,rax
-Palworld-Win64-Shipping.exe+2DF7851: 0F84 92000000               - je Palworld-Win64-Shipping.exe+2DF78E9
+Palworld-Win64-Shipping.exe+2E8F34F: 48 8D 8D C8000000           - lea rcx,[rbp+000000C8]
+Palworld-Win64-Shipping.exe+2E8F356: E8 95404C02                 - call Palworld-Win64-Shipping.exe+53533F0
+Palworld-Win64-Shipping.exe+2E8F35B: 48 8B F8                    - mov rdi,rax
+Palworld-Win64-Shipping.exe+2E8F35E: 48 85 C0                    - test rax,rax
+Palworld-Win64-Shipping.exe+2E8F361: 0F84 92000000               - je Palworld-Win64-Shipping.exe+2E8F3F9
 
-// ORIGINAL CODE - 2: Palworld-Win64-Shipping.exe+2E20EF4
+// ORIGINAL CODE - 2: Palworld-Win64-Shipping.exe+2EADB94
 
-Palworld-Win64-Shipping.exe+2E20EF1: 45 84 F6                    - test r14b,r14b
+Palworld-Win64-Shipping.exe+2EADB91: 45 84 F6                    - test r14b,r14b
 // ---------- INJECTING HERE ----------
-Palworld-Win64-Shipping.exe+2E20EF4: 0F85 9E000000               - jne Palworld-Win64-Shipping.exe+2E20F98
+Palworld-Win64-Shipping.exe+2EADB94: 0F85 9E000000               - jne Palworld-Win64-Shipping.exe+2EADC38
 // ---------- DONE INJECTING  ----------
-Palworld-Win64-Shipping.exe+2E20EFA: 48 8D 4D F8                 - lea rcx,[rbp-08]
-Palworld-Win64-Shipping.exe+2E20EFE: E8 6D5A4402                 - call Palworld-Win64-Shipping.exe+5266970
+Palworld-Win64-Shipping.exe+2EADB9A: 48 8D 4D F8                 - lea rcx,[rbp-08]
+Palworld-Win64-Shipping.exe+2EADB9E: E8 4D584A02                 - call Palworld-Win64-Shipping.exe+53533F0
 
-// ORIGINAL CODE - 3: Palworld-Win64-Shipping.exe+2E21314 (second match: +2E20D27)
+// ORIGINAL CODE - 3: Palworld-Win64-Shipping.exe+2EAE4B4
 
-Palworld-Win64-Shipping.exe+2E21312: 84 C0                       - test al,al
+Palworld-Win64-Shipping.exe+2EAE4B2: 84 C0                       - test al,al
 // ---------- INJECTING HERE ----------
-Palworld-Win64-Shipping.exe+2E21314: 74 5C                       - je Palworld-Win64-Shipping.exe+2E21372
+Palworld-Win64-Shipping.exe+2EAE4B4: 74 5C                       - je Palworld-Win64-Shipping.exe+2EAE512
 // ---------- DONE INJECTING  ----------
-Palworld-Win64-Shipping.exe+2E21316: 48 8B CF                    - mov rcx,rdi
-Palworld-Win64-Shipping.exe+2E21319: E8 F23C4C00                 - call Palworld-Win64-Shipping.exe+32E5010
-Palworld-Win64-Shipping.exe+2E2131E: 48 85 C0                    - test rax,rax
-Palworld-Win64-Shipping.exe+2E21321: 74 4B                       - je Palworld-Win64-Shipping.exe+2E2136E
-Palworld-Win64-Shipping.exe+2E21323: F3 0F10 88 54080000         - movss xmm1,[rax+00000854]
+Palworld-Win64-Shipping.exe+2EAE4B6: 48 8B CF                    - mov rcx,rdi
+Palworld-Win64-Shipping.exe+2EAE4B9: E8 72415200                 - call Palworld-Win64-Shipping.exe+33D2630
+Palworld-Win64-Shipping.exe+2EAE4BE: 48 85 C0                    - test rax,rax
+Palworld-Win64-Shipping.exe+2EAE4C1: 74 4B                       - je Palworld-Win64-Shipping.exe+2EAE50E
+Palworld-Win64-Shipping.exe+2EAE4C3: F3 0F10 88 54080000         - movss xmm1,[rax+00000854]
 }
 </AssemblerScript>
     </CheatEntry>
@@ -240,80 +238,99 @@ Palworld-Win64-Shipping.exe+2E21323: F3 0F10 88 54080000         - movss xmm1,[r
       <Description>"Any surface angle"</Description>
       <VariableType>Auto Assembler Script</VariableType>
       <AssemblerScript>{ Game   : Palworld-Win64-Shipping.exe
-  Version: Steam build 25246127
-  Date   : 2026-12-14
+  Version: Steam build 27199634
+  Date   : 2026-12-15
   Author : CactusPie
 
-  The up component of the hit surface normal is compared with the cosine of
-  the maximum surface angle. Steeper surfaces report
-  FailedNotInstallBySurface (0x2C), e.g. a foundation half on water / half on
-  ground, where the trace hits the steep ground under the water.
-  The jae (flat enough) becomes jmp.
+  1. The up component of the hit surface normal is compared with the cosine
+     of the maximum surface angle. Steeper surfaces report
+     FailedNotInstallBySurface (0x2D), e.g. a foundation half on water / half
+     on ground, where the trace hits the steep ground under the water.
+     The jae (flat enough) becomes jmp.
+     Exists twice: placement preview and the shared surface check.
+  2. The same comparison for FailedTooSteepSlopeAngle (0x2E). jae -> jmp.
 
-  ANGLE    - placement preview
-  VALANGLE - install validation
+  Every match of every pattern is patched. Nothing is written unless all
+  patterns are found.
 }
 
 [ENABLE]
-
-aobscanmodule(ANGLE,Palworld-Win64-Shipping.exe,66 0F 2F F1 73 ?? 0F B6 4E 40 B2 2C) // should be unique
-aobscanmodule(VALANGLE,Palworld-Win64-Shipping.exe,66 0F 2F F1 73 ?? B2 2C) // should be unique
-registersymbol(ANGLE)
-registersymbol(VALANGLE)
-
-ANGLE+4:
-  // jae -> jmp
-  db EB
-
-VALANGLE+4:
-  // jae -> jmp
-  db EB
+{$lua}
+if syntaxcheck then return end
+local moduleName = 'Palworld-Win64-Shipping.exe'
+-- { pattern, { { offset, patched byte }, ... } }
+local patches = {
+  { '66 0F 2F F1 73 ?? 0F B6 4E 40 B2 2D', { { 4, 0xEB } } },
+  { '0F 2F F0 73 ?? B2 2E 0F B6 4F 40 E8', { { 3, 0xEB } } },
+}
+local base = getAddress(moduleName)
+local writes = {}
+for _, patch in ipairs(patches) do
+  local scan = createMemScan()
+  scan.firstScan(soExactValue, vtByteArray, rtRounded, patch[1], '',
+    base, base + getModuleSize(moduleName), '+X', fsmNotAligned, '1', true, false, false, false)
+  scan.waitTillDone()
+  local found = createFoundList(scan)
+  found.initialize()
+  local count = found.Count
+  for i = 0, count - 1 do
+    local address = getAddress(found.Address[i])
+    for _, edit in ipairs(patch[2]) do
+      local target = address + edit[1]
+      table.insert(writes, { target, readBytes(target, 1, false), edit[2] })
+    end
+  end
+  found.destroy()
+  scan.destroy()
+  if count == 0 then
+    error('Any surface angle: pattern not found: ' .. patch[1])
+  end
+end
+for _, w in ipairs(writes) do
+  writeBytes(w[1], w[3])
+end
+SurfaceAngleWrites = writes
+{$asm}
 
 [DISABLE]
-
-ANGLE+4:
-  db 73
-
-VALANGLE+4:
-  db 73
-
-unregistersymbol(ANGLE)
-unregistersymbol(VALANGLE)
+{$lua}
+if syntaxcheck then return end
+for _, w in ipairs(SurfaceAngleWrites or {}) do
+  writeBytes(w[1], w[2])
+end
+SurfaceAngleWrites = nil
+{$asm}
 
 {
-// ORIGINAL CODE - ANGLE INJECTION POINT: Palworld-Win64-Shipping.exe+2DE5D7F
+// ORIGINAL CODE - 1: Palworld-Win64-Shipping.exe+2E8773F (second match: +2E81A29)
 
-Palworld-Win64-Shipping.exe+2DE5D5A: E8 B1F24F00                 - call Palworld-Win64-Shipping.exe+32E5010
-Palworld-Win64-Shipping.exe+2DE5D5F: F3 0F10 80 B4080000         - movss xmm0,[rax+000008B4]
-Palworld-Win64-Shipping.exe+2DE5D67: F3 0F59 05 ED73A203         - mulss xmm0,[Palworld-Win64-Shipping.exe+680D15C]
-Palworld-Win64-Shipping.exe+2DE5D6F: E8 38B67703                 - call Palworld-Win64-Shipping.exe+65613AC
-Palworld-Win64-Shipping.exe+2DE5D74: 0F57 C9                     - xorps xmm1,xmm1
-Palworld-Win64-Shipping.exe+2DE5D77: F3 0F5A C8                  - cvtss2sd xmm1,xmm0
-Palworld-Win64-Shipping.exe+2DE5D7B: 66 0F2F F1                  - comisd xmm6,xmm1
+Palworld-Win64-Shipping.exe+2E8771A: E8 11AF5400                 - call Palworld-Win64-Shipping.exe+33D2630
+Palworld-Win64-Shipping.exe+2E8771F: F3 0F10 80 B4080000         - movss xmm0,[rax+000008B4]
+Palworld-Win64-Shipping.exe+2E87727: F3 0F59 05 7DB6A703         - mulss xmm0,[Palworld-Win64-Shipping.exe+6902DAC]
+Palworld-Win64-Shipping.exe+2E8772F: E8 087D7C03                 - call Palworld-Win64-Shipping.exe+664F43C
+Palworld-Win64-Shipping.exe+2E87734: 0F57 C9                     - xorps xmm1,xmm1
+Palworld-Win64-Shipping.exe+2E87737: F3 0F5A C8                  - cvtss2sd xmm1,xmm0
+Palworld-Win64-Shipping.exe+2E8773B: 66 0F2F F1                  - comisd xmm6,xmm1
 // ---------- INJECTING HERE ----------
-Palworld-Win64-Shipping.exe+2DE5D7F: 73 0E                       - jae Palworld-Win64-Shipping.exe+2DE5D8F
+Palworld-Win64-Shipping.exe+2E8773F: 73 0E                       - jae Palworld-Win64-Shipping.exe+2E8774F
 // ---------- DONE INJECTING  ----------
-Palworld-Win64-Shipping.exe+2DE5D81: 0FB6 4E 40                  - movzx ecx,byte ptr [rsi+40]
-Palworld-Win64-Shipping.exe+2DE5D85: B2 2C                       - mov dl,2C
-Palworld-Win64-Shipping.exe+2DE5D87: E8 94972300                 - call Palworld-Win64-Shipping.exe+301F520
-Palworld-Win64-Shipping.exe+2DE5D8C: 88 46 40                    - mov [rsi+40],al
-}
+Palworld-Win64-Shipping.exe+2E87741: 0FB6 4E 40                  - movzx ecx,byte ptr [rsi+40]
+Palworld-Win64-Shipping.exe+2E87745: B2 2D                       - mov dl,2D
+Palworld-Win64-Shipping.exe+2E87747: E8 C4B92400                 - call Palworld-Win64-Shipping.exe+30D3110
+Palworld-Win64-Shipping.exe+2E8774C: 88 46 40                    - mov [rsi+40],al
 
-{
-// ORIGINAL CODE - VALANGLE INJECTION POINT: Palworld-Win64-Shipping.exe+2E1C85D
+// ORIGINAL CODE - 2: Palworld-Win64-Shipping.exe+2E82E46
 
-Palworld-Win64-Shipping.exe+2E1C83C: FF 90 30040000              - call qword ptr [rax+00000430]
-Palworld-Win64-Shipping.exe+2E1C842: F3 0F59 05 12099F03         - mulss xmm0,[Palworld-Win64-Shipping.exe+680D15C]
-Palworld-Win64-Shipping.exe+2E1C84A: E8 5D4B7403                 - call Palworld-Win64-Shipping.exe+65613AC
-Palworld-Win64-Shipping.exe+2E1C84F: 0F57 C9                     - xorps xmm1,xmm1
-Palworld-Win64-Shipping.exe+2E1C852: 49 8B CE                    - mov rcx,r14
-Palworld-Win64-Shipping.exe+2E1C855: F3 0F5A C8                  - cvtss2sd xmm1,xmm0
-Palworld-Win64-Shipping.exe+2E1C859: 66 0F2F F1                  - comisd xmm6,xmm1
+Palworld-Win64-Shipping.exe+2E82E31: F3 0F10 45 9C               - movss xmm0,[rbp-64]
+Palworld-Win64-Shipping.exe+2E82E36: F3 0F59 05 6EFFA703         - mulss xmm0,[Palworld-Win64-Shipping.exe+6902DAC]
+Palworld-Win64-Shipping.exe+2E82E3E: E8 F9C57C03                 - call Palworld-Win64-Shipping.exe+664F43C
+Palworld-Win64-Shipping.exe+2E82E43: 0F2F F0                     - comiss xmm6,xmm0
 // ---------- INJECTING HERE ----------
-Palworld-Win64-Shipping.exe+2E1C85D: 73 0C                       - jae Palworld-Win64-Shipping.exe+2E1C86B
+Palworld-Win64-Shipping.exe+2E82E46: 73 1C                       - jae Palworld-Win64-Shipping.exe+2E82E64
 // ---------- DONE INJECTING  ----------
-Palworld-Win64-Shipping.exe+2E1C85F: B2 2C                       - mov dl,2C
-Palworld-Win64-Shipping.exe+2E1C861: E8 DAF1FDFF                 - call Palworld-Win64-Shipping.exe+2DFBA40
+Palworld-Win64-Shipping.exe+2E82E48: B2 2E                       - mov dl,2E
+Palworld-Win64-Shipping.exe+2E82E4A: 0FB6 4F 40                  - movzx ecx,byte ptr [rdi+40]
+Palworld-Win64-Shipping.exe+2E82E4E: E8 BD022500                 - call Palworld-Win64-Shipping.exe+30D3110
 }
 </AssemblerScript>
     </CheatEntry>
@@ -322,19 +339,19 @@ Palworld-Win64-Shipping.exe+2E1C861: E8 DAF1FDFF                 - call Palworld
       <Description>"Building in mid air"</Description>
       <VariableType>Auto Assembler Script</VariableType>
       <AssemblerScript>{ Game   : Palworld-Win64-Shipping.exe
-  Version: Steam build 25246127
-  Date   : 2026-12-14
+  Version: Steam build 27199634
+  Date   : 2026-12-15
   Author : CactusPie
 
   1. Placement preview: when the trace does not hit anything the game jumps
      to FailedNotInstallOnBackground. je -> jo (never taken after a test).
      Exists in two install strategies.
   2. Install validation: every floating case reports
-     FailedServerValidationFloating (0x3A). The two "je floating" become jo
+     FailedServerValidationFloating (0x3B). The two "je floating" become jo
      and the "je valid" becomes jno.
-  3. Placement preview: skips FailLackSupportedLevel (0x19, "Not enough
+  3. Placement preview: skips FailLackSupportedLevel (0x1B, "Not enough
      support"). jne -> jmp.
-  4. Placement preview (walls etc.): skips FailNotConnectToOther (0x1A).
+  4. Placement preview (walls etc.): skips FailNotConnectToOther (0x1C).
      jne -> jmp.
   5. Connectivity update: buildings whose SupportedLevel drops to 0 are
      disposed with ConnectivityCollapse (they fall down). jg -> jmp keeps them.
@@ -351,8 +368,8 @@ local moduleName = 'Palworld-Win64-Shipping.exe'
 local patches = {
   { '0F 84 ?? ?? ?? ?? 48 8D 8D ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8B F8 48 85 C0 0F 84', { { 1, 0x80 } } },
   { '84 C0 74 ?? 83 E9 01 74 ?? 83 E9 01 74 ?? 83 F9 01 0F 84', { { 7, 0x70 }, { 12, 0x70 }, { 18, 0x81 } } },
-  { '84 C0 75 ?? 48 8B 9E A8 02 00 00 B2 19', { { 2, 0xEB } } },
-  { '84 C0 75 ?? B2 1A 48 8B CB', { { 2, 0xEB } } },
+  { '84 C0 75 ?? 48 8B 9E A8 02 00 00 B2 1B', { { 2, 0xEB } } },
+  { '84 C0 75 ?? B2 1C 48 8B CB', { { 2, 0xEB } } },
   { '89 43 28 85 C0 7F ?? 48 63 DE', { { 5, 0xEB } } },
 }
 local base = getAddress(moduleName)
@@ -394,67 +411,67 @@ MidAirBuildingWrites = nil
 {$asm}
 
 {
-// ORIGINAL CODE - 1: Palworld-Win64-Shipping.exe+2DF77A4 (second match: +2E2903A)
+// ORIGINAL CODE - 1: Palworld-Win64-Shipping.exe+2E8F2B4 (second match: +2E90061)
 
-Palworld-Win64-Shipping.exe+2DF779D: F6 85 BD000000 01           - test byte ptr [rbp+000000BD],01
+Palworld-Win64-Shipping.exe+2E8F2AD: F6 85 BD000000 01           - test byte ptr [rbp+000000BD],01
 // ---------- INJECTING HERE ----------
-Palworld-Win64-Shipping.exe+2DF77A4: 0F84 3F010000               - je Palworld-Win64-Shipping.exe+2DF78E9
+Palworld-Win64-Shipping.exe+2E8F2B4: 0F84 3F010000               - je Palworld-Win64-Shipping.exe+2E8F3F9
 // ---------- DONE INJECTING  ----------
-Palworld-Win64-Shipping.exe+2DF77AA: 48 8D 8D E0000000           - lea rcx,[rbp+000000E0]
-Palworld-Win64-Shipping.exe+2DF77B1: E8 FADC8900                 - call Palworld-Win64-Shipping.exe+36954B0
-Palworld-Win64-Shipping.exe+2DF77B6: 48 8B F8                    - mov rdi,rax
-Palworld-Win64-Shipping.exe+2DF77B9: 48 85 C0                    - test rax,rax
-Palworld-Win64-Shipping.exe+2DF77BC: 0F84 35010000               - je Palworld-Win64-Shipping.exe+2DF78F7
+Palworld-Win64-Shipping.exe+2E8F2BA: 48 8D 8D E0000000           - lea rcx,[rbp+000000E0]
+Palworld-Win64-Shipping.exe+2E8F2C1: E8 1AD98E00                 - call Palworld-Win64-Shipping.exe+377CBE0
+Palworld-Win64-Shipping.exe+2E8F2C6: 48 8B F8                    - mov rdi,rax
+Palworld-Win64-Shipping.exe+2E8F2C9: 48 85 C0                    - test rax,rax
+Palworld-Win64-Shipping.exe+2E8F2CC: 0F84 35010000               - je Palworld-Win64-Shipping.exe+2E8F407
 
-// ORIGINAL CODE - 2: Palworld-Win64-Shipping.exe+2E20E3F
+// ORIGINAL CODE - 2: Palworld-Win64-Shipping.exe+2EADADF
 
-Palworld-Win64-Shipping.exe+2E20E3C: 0FB6 C8                     - movzx ecx,al
-Palworld-Win64-Shipping.exe+2E20E3F: 84 C0                       - test al,al
-Palworld-Win64-Shipping.exe+2E20E41: 74 1A                       - je Palworld-Win64-Shipping.exe+2E20E5D
-Palworld-Win64-Shipping.exe+2E20E43: 83 E9 01                    - sub ecx,01
+Palworld-Win64-Shipping.exe+2EADADC: 0FB6 C8                     - movzx ecx,al
+Palworld-Win64-Shipping.exe+2EADADF: 84 C0                       - test al,al
+Palworld-Win64-Shipping.exe+2EADAE1: 74 1A                       - je Palworld-Win64-Shipping.exe+2EADAFD
+Palworld-Win64-Shipping.exe+2EADAE3: 83 E9 01                    - sub ecx,01
 // ---------- INJECTING HERE ----------
-Palworld-Win64-Shipping.exe+2E20E46: 74 0E                       - je Palworld-Win64-Shipping.exe+2E20E56
+Palworld-Win64-Shipping.exe+2EADAE6: 74 0E                       - je Palworld-Win64-Shipping.exe+2EADAF6
 // ---------- DONE INJECTING  ----------
-Palworld-Win64-Shipping.exe+2E20E48: 83 E9 01                    - sub ecx,01
+Palworld-Win64-Shipping.exe+2EADAE8: 83 E9 01                    - sub ecx,01
 // ---------- INJECTING HERE ----------
-Palworld-Win64-Shipping.exe+2E20E4B: 74 09                       - je Palworld-Win64-Shipping.exe+2E20E56
+Palworld-Win64-Shipping.exe+2EADAEB: 74 09                       - je Palworld-Win64-Shipping.exe+2EADAF6
 // ---------- DONE INJECTING  ----------
-Palworld-Win64-Shipping.exe+2E20E4D: 83 F9 01                    - cmp ecx,01
+Palworld-Win64-Shipping.exe+2EADAED: 83 F9 01                    - cmp ecx,01
 // ---------- INJECTING HERE ----------
-Palworld-Win64-Shipping.exe+2E20E50: 0F84 42010000               - je Palworld-Win64-Shipping.exe+2E20F98
+Palworld-Win64-Shipping.exe+2EADAF0: 0F84 42010000               - je Palworld-Win64-Shipping.exe+2EADC38
 // ---------- DONE INJECTING  ----------
-Palworld-Win64-Shipping.exe+2E20E56: B0 3A                       - mov al,3A
+Palworld-Win64-Shipping.exe+2EADAF6: B0 3B                       - mov al,3B
 
-// ORIGINAL CODE - 3: Palworld-Win64-Shipping.exe+2E013E5
+// ORIGINAL CODE - 3: Palworld-Win64-Shipping.exe+2E95695
 
-Palworld-Win64-Shipping.exe+2E013DD: FF 90 D0020000              - call qword ptr [rax+000002D0]
-Palworld-Win64-Shipping.exe+2E013E3: 84 C0                       - test al,al
+Palworld-Win64-Shipping.exe+2E9568D: FF 90 D0020000              - call qword ptr [rax+000002D0]
+Palworld-Win64-Shipping.exe+2E95693: 84 C0                       - test al,al
 // ---------- INJECTING HERE ----------
-Palworld-Win64-Shipping.exe+2E013E5: 75 15                       - jne Palworld-Win64-Shipping.exe+2E013FC
+Palworld-Win64-Shipping.exe+2E95695: 75 15                       - jne Palworld-Win64-Shipping.exe+2E956AC
 // ---------- DONE INJECTING  ----------
-Palworld-Win64-Shipping.exe+2E013E7: 48 8B 9E A8020000           - mov rbx,[rsi+000002A8]
-Palworld-Win64-Shipping.exe+2E013EE: B2 19                       - mov dl,19
-Palworld-Win64-Shipping.exe+2E013F0: 0FB6 4B 40                  - movzx ecx,byte ptr [rbx+40]
+Palworld-Win64-Shipping.exe+2E95697: 48 8B 9E A8020000           - mov rbx,[rsi+000002A8]
+Palworld-Win64-Shipping.exe+2E9569E: B2 1B                       - mov dl,1B
+Palworld-Win64-Shipping.exe+2E956A0: 0FB6 4B 40                  - movzx ecx,byte ptr [rbx+40]
 
-// ORIGINAL CODE - 4: Palworld-Win64-Shipping.exe+2E28BD6
+// ORIGINAL CODE - 4: Palworld-Win64-Shipping.exe+2EBB446
 
-Palworld-Win64-Shipping.exe+2E28BCF: E8 4C9CFCFF                 - call Palworld-Win64-Shipping.exe+2DF2820
-Palworld-Win64-Shipping.exe+2E28BD4: 84 C0                       - test al,al
+Palworld-Win64-Shipping.exe+2EBB43F: E8 5C2BFDFF                 - call Palworld-Win64-Shipping.exe+2E8DFA0
+Palworld-Win64-Shipping.exe+2EBB444: 84 C0                       - test al,al
 // ---------- INJECTING HERE ----------
-Palworld-Win64-Shipping.exe+2E28BD6: 75 14                       - jne Palworld-Win64-Shipping.exe+2E28BEC
+Palworld-Win64-Shipping.exe+2EBB446: 75 14                       - jne Palworld-Win64-Shipping.exe+2EBB45C
 // ---------- DONE INJECTING  ----------
-Palworld-Win64-Shipping.exe+2E28BD8: B2 1A                       - mov dl,1A
-Palworld-Win64-Shipping.exe+2E28BDA: 48 8B CB                    - mov rcx,rbx
+Palworld-Win64-Shipping.exe+2EBB448: B2 1C                       - mov dl,1C
+Palworld-Win64-Shipping.exe+2EBB44A: 48 8B CB                    - mov rcx,rbx
 
-// ORIGINAL CODE - 5: Palworld-Win64-Shipping.exe+309E227
+// ORIGINAL CODE - 5: Palworld-Win64-Shipping.exe+31273D7
 
-Palworld-Win64-Shipping.exe+309E21D: E8 0E1B0100                 - call Palworld-Win64-Shipping.exe+30AFD30
-Palworld-Win64-Shipping.exe+309E222: 89 43 28                    - mov [rbx+28],eax
-Palworld-Win64-Shipping.exe+309E225: 85 C0                       - test eax,eax
+Palworld-Win64-Shipping.exe+31273CD: E8 6EB20300                 - call Palworld-Win64-Shipping.exe+3162640
+Palworld-Win64-Shipping.exe+31273D2: 89 43 28                    - mov [rbx+28],eax
+Palworld-Win64-Shipping.exe+31273D5: 85 C0                       - test eax,eax
 // ---------- INJECTING HERE ----------
-Palworld-Win64-Shipping.exe+309E227: 7F 32                       - jg Palworld-Win64-Shipping.exe+309E25B
+Palworld-Win64-Shipping.exe+31273D7: 7F 32                       - jg Palworld-Win64-Shipping.exe+312740B
 // ---------- DONE INJECTING  ----------
-Palworld-Win64-Shipping.exe+309E229: 48 63 DE                    - movsxd  rbx,esi
+Palworld-Win64-Shipping.exe+31273D9: 48 63 DE                    - movsxd  rbx,esi
 }
 </AssemblerScript>
     </CheatEntry>
@@ -463,8 +480,8 @@ Palworld-Win64-Shipping.exe+309E229: 48 63 DE                    - movsxd  rbx,e
       <Description>"Disable Snapping"</Description>
       <VariableType>Auto Assembler Script</VariableType>
       <AssemblerScript>{ Game   : Palworld-Win64-Shipping.exe
-  Version: Steam build 25246127
-  Date   : 2026-12-14
+  Version: Steam build 27199634
+  Date   : 2026-12-15
   Author : CactusPie
 
   The install checker reads its flag (+2B1) every tick and calls either the
@@ -523,17 +540,17 @@ Palworld-Win64-Shipping.exe+2E0063B: 74 2C                       - je Palworld-W
       <Description>"Overlapping bases"</Description>
       <VariableType>Auto Assembler Script</VariableType>
       <AssemblerScript>{ Game   : Palworld-Win64-Shipping.exe
-  Version: Steam build 25246127
-  Date   : 2026-12-14
+  Version: Steam build 27199634
+  Date   : 2026-12-15
   Author : CactusPie
 
   The palbox install check loops over the other base camps and reports
-  EPalMapObjectOperationResult::FailedTooNearOtherBaseCampArea (0x08) when the
+  EPalMapObjectOperationResult::FailedTooNearOtherBaseCampArea (0x0A) when the
   distance is below the combined radius. The ja (far enough) becomes a jmp.
 }
 
 [ENABLE]
-aobscanmodule(INJECT,Palworld-Win64-Shipping.exe,77 ?? B2 08 41 0F B6 CE E8) // should be unique
+aobscanmodule(INJECT,Palworld-Win64-Shipping.exe,77 ?? B2 0A 41 0F B6 CE E8) // should be unique
 registersymbol(INJECT)
 
 INJECT:
@@ -548,26 +565,26 @@ INJECT:
 unregistersymbol(INJECT)
 
 {
-// ORIGINAL CODE - INJECTION POINT: Palworld-Win64-Shipping.exe+2DE5A1C
+// ORIGINAL CODE - INJECTION POINT: Palworld-Win64-Shipping.exe+2E4482C
 
-Palworld-Win64-Shipping.exe+2DE59FD: F3 0F58 C9                  - addss xmm1,xmm1
-Palworld-Win64-Shipping.exe+2DE5A01: F2 0F59 F6                  - mulsd xmm6,xmm6
-Palworld-Win64-Shipping.exe+2DE5A05: F2 0F59 FF                  - mulsd xmm7,xmm7
-Palworld-Win64-Shipping.exe+2DE5A09: F3 0F58 C8                  - addss xmm1,xmm0
-Palworld-Win64-Shipping.exe+2DE5A0D: F2 0F58 F7                  - addsd xmm6,xmm7
-Palworld-Win64-Shipping.exe+2DE5A11: 0F5A D1                     - cvtps2pd xmm2,xmm1
-Palworld-Win64-Shipping.exe+2DE5A14: F2 0F59 D2                  - mulsd xmm2,xmm2
-Palworld-Win64-Shipping.exe+2DE5A18: 66 0F2F F2                  - comisd xmm6,xmm2
+Palworld-Win64-Shipping.exe+2E4480D: F3 0F58 C9                  - addss xmm1,xmm1
+Palworld-Win64-Shipping.exe+2E44811: F2 0F59 F6                  - mulsd xmm6,xmm6
+Palworld-Win64-Shipping.exe+2E44815: F2 0F59 FF                  - mulsd xmm7,xmm7
+Palworld-Win64-Shipping.exe+2E44819: F3 0F58 C8                  - addss xmm1,xmm0
+Palworld-Win64-Shipping.exe+2E4481D: F2 0F58 F7                  - addsd xmm6,xmm7
+Palworld-Win64-Shipping.exe+2E44821: 0F5A D1                     - cvtps2pd xmm2,xmm1
+Palworld-Win64-Shipping.exe+2E44824: F2 0F59 D2                  - mulsd xmm2,xmm2
+Palworld-Win64-Shipping.exe+2E44828: 66 0F2F F2                  - comisd xmm6,xmm2
 // ---------- INJECTING HERE ----------
-Palworld-Win64-Shipping.exe+2DE5A1C: 77 0F                       - ja Palworld-Win64-Shipping.exe+2DE5A2D
+Palworld-Win64-Shipping.exe+2E4482C: 77 0F                       - ja Palworld-Win64-Shipping.exe+2E4483D
 // ---------- DONE INJECTING  ----------
-Palworld-Win64-Shipping.exe+2DE5A1E: B2 08                       - mov dl,08
-Palworld-Win64-Shipping.exe+2DE5A20: 41 0FB6 CE                  - movzx ecx,r14b
-Palworld-Win64-Shipping.exe+2DE5A24: E8 F79A2300                 - call Palworld-Win64-Shipping.exe+301F520
-Palworld-Win64-Shipping.exe+2DE5A29: 44 0FB6 F0                  - movzx r14d,al
-Palworld-Win64-Shipping.exe+2DE5A2D: 48 83 C3 10                 - add rbx,10
-Palworld-Win64-Shipping.exe+2DE5A31: 48 3B DE                    - cmp rbx,rsi
-Palworld-Win64-Shipping.exe+2DE5A34: 0F85 2AFFFFFF               - jne Palworld-Win64-Shipping.exe+2DE5964
+Palworld-Win64-Shipping.exe+2E4482E: B2 0A                       - mov dl,0A
+Palworld-Win64-Shipping.exe+2E44830: 41 0FB6 CE                  - movzx ecx,r14b
+Palworld-Win64-Shipping.exe+2E44834: E8 D7E82800                 - call Palworld-Win64-Shipping.exe+30D3110
+Palworld-Win64-Shipping.exe+2E44839: 44 0FB6 F0                  - movzx r14d,al
+Palworld-Win64-Shipping.exe+2E4483D: 48 83 C3 10                 - add rbx,10
+Palworld-Win64-Shipping.exe+2E44841: 48 3B DE                    - cmp rbx,rsi
+Palworld-Win64-Shipping.exe+2E44844: 0F85 2AFFFFFF               - jne Palworld-Win64-Shipping.exe+2E44774
 }
 </AssemblerScript>
     </CheatEntry>
@@ -576,8 +593,8 @@ Palworld-Win64-Shipping.exe+2DE5A34: 0F85 2AFFFFFF               - jne Palworld-
       <Description>"Allow building close to palbox"</Description>
       <VariableType>Auto Assembler Script</VariableType>
       <AssemblerScript>{ Game   : Palworld-Win64-Shipping.exe
-  Version: Steam build 25246127
-  Date   : 2026-12-14
+  Version: Steam build 27199634
+  Date   : 2026-12-15
   Author : CactusPie
 
   Skips EPalMapObjectOperationResult::FailedInLimitVolume (0x04).

@@ -42,6 +42,13 @@ namespace
     }
 }
 
+// Dedicated server: a toggle needs only one of its patterns. Must be called before any other export.
+extern "C" __declspec(dllexport) int dbr_use_server_rules(void*)
+{
+    Patches::UseServerRules();
+    return ReturnTrue;
+}
+
 // Installs the overlay hooks. true if they are installed, false if they failed.
 extern "C" __declspec(dllexport) int dbr_overlay_start(void*)
 {

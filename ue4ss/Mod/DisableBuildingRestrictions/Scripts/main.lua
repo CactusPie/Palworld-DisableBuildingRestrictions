@@ -57,6 +57,8 @@ if not dllPath then
     return
 end
 
+local anyUnavailable = false
+
 for _, module in ipairs(Modules) do
     local getState, stateError = package.loadlib(dllPath, "dbr_state_" .. module.Id)
     local toggle, toggleError = package.loadlib(dllPath, "dbr_toggle_" .. module.Id)
@@ -67,12 +69,24 @@ for _, module in ipairs(Modules) do
         -- The first call scans the game for every module, which takes a moment
         local state = getState(UNAVAILABLE, false, true)
         Log(Describe(module, state))
+        anyUnavailable = anyUnavailable or state == UNAVAILABLE
 
         if state ~= UNAVAILABLE then
             RegisterKeyBind(module.Key, function()
                 Log(Describe(module, toggle(UNAVAILABLE, false, true)))
             end)
         end
+    end
+end
+
+-- After a game update a pattern may no longer match. The DLL writes what it found to scan.log next to it.
+if anyUnavailable then
+    local report = io.open(dllPath:gsub("[^/\\]+$", "scan.log"), "r")
+    if report then
+        for line in report:lines() do
+            Log("  " .. line)
+        end
+        report:close()
     end
 end
 

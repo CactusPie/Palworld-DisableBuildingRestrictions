@@ -9,9 +9,11 @@
 
 #include <atomic>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <mutex>
+#include <string>
 #include <vector>
 
 namespace
@@ -316,24 +318,42 @@ namespace
         }
     }
 
-    // Scans for every pattern of the module. Returns false if one of them is not found.
-    bool FindTargets(Module& module, const std::vector<Region>& regions, bool& isAlreadyPatched)
+    // Client rules: a toggle needs every one of its patterns, so a game update cannot leave it half working.
+    // Server rules: one is enough, as the server build may lack the client's placement preview code.
+    std::atomic<bool> RequireAllPatterns{true};
+
+    // Scans for every pattern of the module and describes the result in the report.
+    // Returns false if the module cannot be used under the current rules.
+    bool FindTargets(Module& module, const std::vector<Region>& regions, bool& isAlreadyPatched, std::string& report)
     {
+        size_t found = 0;
+
+        report += module.Name;
+        report += "\n";
+
         for (const BytePatch& patch : module.BytePatches)
         {
             std::vector<uint8_t*> addresses = Scan(regions, Parse(patch.Pattern));
+            const char* kind = "original";
 
             if (addresses.empty())
             {
                 addresses = Scan(regions, ParsePatched(patch));
                 isAlreadyPatched |= !addresses.empty();
+                kind = "already patched";
             }
 
+            char line[256];
             if (addresses.empty())
             {
-                module.Targets.clear();
-                return false;
+                snprintf(line, sizeof(line), "  NOT FOUND  %s\n", patch.Pattern);
             }
+            else
+            {
+                snprintf(line, sizeof(line), "  found %zu (%s)  %s\n", addresses.size(), kind, patch.Pattern);
+                ++found;
+            }
+            report += line;
 
             for (uint8_t* address : addresses)
             {
@@ -341,7 +361,43 @@ namespace
             }
         }
 
-        return true;
+        bool isUsable = RequireAllPatterns ? found == module.BytePatches.size() : found > 0;
+
+        if (!isUsable)
+        {
+            module.Targets.clear();
+        }
+
+        return isUsable;
+    }
+
+    // Written next to this DLL, so Scripts/main.lua can show it in the UE4SS log
+    void WriteReport(const std::string& report)
+    {
+        HMODULE self = nullptr;
+        wchar_t path[MAX_PATH]{};
+
+        if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                reinterpret_cast<LPCWSTR>(&WriteReport), &self) ||
+            GetModuleFileNameW(self, path, MAX_PATH) == 0)
+        {
+            return;
+        }
+
+        std::wstring reportPath(path);
+        reportPath = reportPath.substr(0, reportPath.find_last_of(L"\\/") + 1) + L"scan.log";
+
+        HANDLE file = CreateFileW(reportPath.c_str(), GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS,
+            FILE_ATTRIBUTE_NORMAL, nullptr);
+
+        if (file == INVALID_HANDLE_VALUE)
+        {
+            return;
+        }
+
+        DWORD written = 0;
+        WriteFile(file, report.data(), static_cast<DWORD>(report.size()), &written, nullptr);
+        CloseHandle(file);
     }
 
     // Guards Modules and every write to game code
@@ -365,6 +421,11 @@ namespace Patches
         return HotkeyNames[index];
     }
 
+    void UseServerRules()
+    {
+        RequireAllPatterns = false;
+    }
+
     void EnsureInitialized()
     {
         std::lock_guard lock(Mutex);
@@ -378,12 +439,21 @@ namespace Patches
         std::vector<Region> regions = GetExecutableRegions();
         State states[Count];
 
+        wchar_t exePath[MAX_PATH]{};
+        GetModuleFileNameW(nullptr, exePath, MAX_PATH);
+        const wchar_t* exeName = wcsrchr(exePath, L'\\');
+        char header[160];
+        snprintf(header, sizeof(header), "Scan of %ls (%s rules: a toggle needs %s of its patterns)\n",
+            exeName != nullptr ? exeName + 1 : exePath, RequireAllPatterns ? "client" : "server",
+            RequireAllPatterns ? "all" : "at least one");
+        std::string report = header;
+
         for (int index = 0; index < Count; ++index)
         {
             Module& module = Modules[index];
             bool isAlreadyPatched = false;
 
-            if (!FindTargets(module, regions, isAlreadyPatched))
+            if (!FindTargets(module, regions, isAlreadyPatched, report))
             {
                 states[index] = State::Unavailable;
                 continue;
@@ -398,6 +468,8 @@ namespace Patches
 
             states[index] = isAlreadyPatched ? State::Enabled : State::Disabled;
         }
+
+        WriteReport(report);
 
         // Published only once the scan is done, so a click in the overlay never waits for the scan
         for (int index = 0; index < Count; ++index)

@@ -44,7 +44,12 @@ target_compile_features(DisableBuildingRestrictions PRIVATE cxx_std_17)
 # Only the demo window is unused; disabling it keeps the DLL smaller
 target_compile_definitions(DisableBuildingRestrictions PRIVATE IMGUI_DISABLE_DEMO_WINDOWS IMGUI_DISABLE_DEBUG_TOOLS)
 
-target_link_libraries(DisableBuildingRestrictions PRIVATE d3d11 d3d12 dxgi d3dcompiler)
+target_link_libraries(DisableBuildingRestrictions PRIVATE d3d11 d3d12 dxgi d3dcompiler delayimp)
+
+# The DirectX DLLs are only loaded when the overlay starts, so the DLL also loads on a dedicated server
+# without a graphics stack (e.g. Windows Server Core)
+target_link_options(DisableBuildingRestrictions PRIVATE
+    /DELAYLOAD:d3d11.dll /DELAYLOAD:d3d12.dll /DELAYLOAD:dxgi.dll /DELAYLOAD:d3dcompiler_47.dll)
 
 # Static CRT, so the DLL has no runtime dependencies beyond Windows itself
 set_property(TARGET DisableBuildingRestrictions PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded")

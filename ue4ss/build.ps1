@@ -1,5 +1,7 @@
-# Builds DisableBuildingRestrictions.dll and assembles the UE4SS mod in dist/DisableBuildingRestrictions,
-# plus dist/DisableBuildingRestrictions-UE4SS.zip. Requires CMake and the MSVC x64 build tools.
+# Builds DisableBuildingRestrictions.dll and assembles both versions of the UE4SS mod:
+#   dist/DisableBuildingRestrictions          game (client) version: hotkeys and overlay
+#   dist/Server/DisableBuildingRestrictions   dedicated server version: toggles from config.lua
+# plus a zip of each. Requires CMake and the MSVC x64 build tools.
 param(
     [string]$Configuration = "Release"
 )
@@ -10,7 +12,7 @@ $root = $PSScriptRoot
 $buildDir = Join-Path $root "build"
 $distDir = Join-Path $root "dist"
 $modName = "DisableBuildingRestrictions"
-$modDir = Join-Path $distDir $modName
+$dll = Join-Path $buildDir "$Configuration\$modName.dll"
 
 cmake -S (Join-Path $root "native") -B $buildDir -A x64
 if ($LASTEXITCODE -ne 0) { throw "CMake configure failed" }
@@ -18,13 +20,18 @@ if ($LASTEXITCODE -ne 0) { throw "CMake configure failed" }
 cmake --build $buildDir --config $Configuration
 if ($LASTEXITCODE -ne 0) { throw "Build failed" }
 
-if (Test-Path $modDir) { Remove-Item $modDir -Recurse -Force }
-Copy-Item (Join-Path $root "Mod\$modName") $modDir -Recurse
-Copy-Item (Join-Path $buildDir "$Configuration\$modName.dll") (Join-Path $modDir "Scripts")
+function New-ModPackage([string]$source, [string]$destination, [string]$zip) {
+    if (Test-Path $destination) { Remove-Item $destination -Recurse -Force }
+    New-Item -ItemType Directory -Force (Split-Path $destination) | Out-Null
+    Copy-Item $source $destination -Recurse
+    Copy-Item $dll (Join-Path $destination "Scripts")
 
-$zip = Join-Path $distDir "$modName-UE4SS.zip"
-if (Test-Path $zip) { Remove-Item $zip -Force }
-Compress-Archive -Path $modDir -DestinationPath $zip
+    if (Test-Path $zip) { Remove-Item $zip -Force }
+    Compress-Archive -Path $destination -DestinationPath $zip
 
-Write-Host "Mod folder: $modDir"
-Write-Host "Archive:    $zip"
+    Write-Host "Mod folder: $destination"
+    Write-Host "Archive:    $zip"
+}
+
+New-ModPackage (Join-Path $root "Mod\$modName") (Join-Path $distDir $modName) (Join-Path $distDir "$modName-UE4SS.zip")
+New-ModPackage (Join-Path $root "ServerMod\$modName") (Join-Path $distDir "Server\$modName") (Join-Path $distDir "$modName-UE4SS-Server.zip")

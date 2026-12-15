@@ -31,7 +31,12 @@ namespace Patches
     // Name of the hotkey bound by Scripts/main.lua
     const char* GetHotkeyName(int index);
 
+    // A toggle becomes usable when at least one of its patterns is found, instead of all of them. For the
+    // dedicated server, whose build may lack the client's placement preview code. Call before EnsureInitialized.
+    void UseServerRules();
+
     // Scans the game for every patch, once. Blocks until the scan is done.
+    // Writes the result of every pattern to scan.log next to this DLL.
     void EnsureInitialized();
 
     State GetState(int index);
